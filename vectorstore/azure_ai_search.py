@@ -52,6 +52,12 @@ class AzureAISearchVectorStore:
         uploaded = sum(item.succeeded for item in result)
 
         print(f"Uploaded {uploaded}/{len(documents)} chunks.")
+        failures = [item for item in result if not item.succeeded]
+        if failures:
+            details = "; ".join(
+                f"{item.key}: {item.error_message}" for item in failures
+            )
+            raise RuntimeError(f"Failed to upload {len(failures)} chunks: {details}")
 
 class Retriever:
     """Simple wrapper around Azure Search client for retrieving relevant chunks.

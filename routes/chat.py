@@ -3,7 +3,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from vectorstore.azure_ai_search import AzureAISearchVectorStore, Retriever
-from llm.azure_openai import get_openai_client
+from llm.openai_client import get_chat_model, get_openai_client
 
 router = APIRouter()
 
@@ -42,7 +42,7 @@ async def chat(request: ChatRequest):
 
         client = get_openai_client()
         response = client.chat.completions.create(
-            model=os.getenv("AZURE_OPENAI_CHAT_DEPLOYMENT"),
+            model=get_chat_model(),
             messages=[{"role": "user", "content": prompt}]
         )
         answer = response.choices[0].message.content

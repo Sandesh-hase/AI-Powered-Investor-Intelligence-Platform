@@ -4,10 +4,14 @@ from types import SimpleNamespace
 from dotenv import load_dotenv
 from pydantic import BaseModel, field_validator, Field
 
-from llm.azure_openai import get_structured_completion
+from llm.openai_client import get_structured_completion
 from vectorstore.azure_ai_search import AzureAISearchVectorStore
 
 load_dotenv()
+
+
+class NoReportContentError(RuntimeError):
+    pass
 
 
 class FinancialMetrics(BaseModel):
@@ -94,7 +98,7 @@ def retrieve_context(
         year=year,
         top_k=20
     )
-    # print(documents)
+    print(documents)
     return "\n\n".join(
         doc.page_content
         for doc in documents
@@ -153,6 +157,12 @@ def extract_financial_metrics(
         company=company,
         year=year
     )
+
+    if not context.strip():
+        raise NoReportContentError(
+            f"No report content found for {company} {year} in Azure AI Search. "
+            "Upload the matching report and allow time for indexing before retrying."
+        )
 
     prompt = build_extraction_prompt(
         company=company,

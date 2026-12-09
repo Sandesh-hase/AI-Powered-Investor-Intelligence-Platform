@@ -1,25 +1,32 @@
+import re
 import os
 
-from openai import AzureOpenAI
-from pydantic import BaseModel
-from dotenv import load_dotenv
-load_dotenv()
-import re
-import json
 import openai
+from dotenv import load_dotenv
+from langchain_openai import OpenAIEmbeddings
+from openai import OpenAI
+from pydantic import BaseModel
+
+load_dotenv()
 
 
-def get_openai_client() -> AzureOpenAI:
+def get_openai_client() -> OpenAI:
     """
-    Create Azure OpenAI client.
+    Create an OpenAI client.
 
     Returns:
-        Azure OpenAI client.
+        OpenAI client.
     """
-    return AzureOpenAI(
-        api_key=os.getenv("AZURE_OPENAI_API_KEY"),
-        api_version=os.getenv("AZURE_OPENAI_API_VERSION"),
-        azure_endpoint=os.getenv("AZURE_OPENAI_ENDPOINT")
+    return OpenAI()
+
+
+def get_chat_model() -> str:
+    return os.getenv("OPENAI_CHAT_MODEL") or "gpt-4o-mini"
+
+
+def get_embeddings() -> OpenAIEmbeddings:
+    return OpenAIEmbeddings(
+        model=os.getenv("OPENAI_EMBEDDING_MODEL") or "text-embedding-3-small"
     )
 
 
@@ -34,13 +41,12 @@ def get_structured_completion(
     Args:
         prompt: Input prompt.
         response_model: Pydantic response model.
-        model: Azure OpenAI deployment name.
+        model: OpenAI model name.
 
     Returns:
         Parsed response model.
     """
-    # Read deployment name from environment when not provided; do not fallback to a hardcoded name
-    model = model or os.getenv("AZURE_OPENAI_CHAT_DEPLOYMENT")
+    model = model or get_chat_model()
 
 
     client = get_openai_client()
@@ -56,7 +62,7 @@ def get_structured_completion(
         }
     ]
 
-    # Prefer structured parsing when supported by the deployment
+    # Prefer structured parsing when supported by the model.
     try:
         response = client.beta.chat.completions.parse(
             model=model,
@@ -74,7 +80,7 @@ def get_structured_completion(
         return response.choices[0].message.parsed
 
     except openai.BadRequestError as exc:
-        # Fallback: some Azure deployments/models don't support structured outputs.
+        # Fallback: some models don't support structured outputs.
         # Request a JSON-only response and parse it with pydantic.
         msg = str(exc)
         if "response_format" in msg or "json_schema" in msg or "Structured Outputs" in msg:
